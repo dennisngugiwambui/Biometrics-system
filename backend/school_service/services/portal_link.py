@@ -101,28 +101,50 @@ async def user_for_portal_account(db: AsyncSession, portal: dict) -> User:
     person, portal_school = portal["user"], portal["school"]
     email = str(person["email"]).strip().lower()
 
+    try:
+        portal_id = int(portal_school.get("id"))
+    except (TypeError, ValueError):
+        portal_id = None
+
+    linked = None
+    if portal_id is not None:
+        linked = (await db.execute(
+            select(School).where(School.portal_school_id == portal_id, School.is_deleted == False)  # noqa: E712
+        )).scalar_one_or_none()
+
     existing = (await db.execute(select(User).where(User.email == email))).scalar_one_or_none()
     if existing:
         if existing.is_deleted or not existing.is_active:
             raise PortalRefusal("This account is switched off. Contact Shulepoa.")
+        # Schools created before the link was remembered learn it from their staff's next sign-in.
+        if portal_id is not None and linked is None:
+            own = await db.get(School, existing.school_id)
+            if own is not None and own.portal_school_id is None:
+                own.portal_school_id = portal_id
+                await db.commit()
         return existing
 
-    base = _school_code(portal_school)
-    code, n = base, 2
-    while (await db.execute(select(School).where(School.code == code))).scalar_one_or_none():
-        code, n = f"{base}{n}", n + 1
+    if linked is not None:
+        # Another staff member of a school that is already here: join it, and its licence.
+        school = linked
+    else:
+        base = _school_code(portal_school)
+        code, n = base, 2
+        while (await db.execute(select(School).where(School.code == code))).scalar_one_or_none():
+            code, n = f"{base}{n}", n + 1
 
-    school = School(
-        name=str(portal_school.get("name") or "School").strip()[:200],
-        code=code,
-        email=(portal_school.get("email") or None),
-        phone=_phone(portal_school.get("phone")),
-        address=portal_school.get("address") or None,
-        po_box=(portal_school.get("po_box") or None),
-        school_type="mixed",
-    )
-    db.add(school)
-    await db.flush()
+        school = School(
+            name=str(portal_school.get("name") or "School").strip()[:200],
+            code=code,
+            email=(portal_school.get("email") or None),
+            phone=_phone(portal_school.get("phone")),
+            address=portal_school.get("address") or None,
+            po_box=(portal_school.get("po_box") or None),
+            school_type="mixed",
+            portal_school_id=portal_id,
+        )
+        db.add(school)
+        await db.flush()
     user = User(
         school_id=school.id,
         email=email,

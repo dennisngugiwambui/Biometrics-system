@@ -30,6 +30,9 @@ class School(Base):
     geofence_lng = Column(Float, nullable=True)
     geofence_radius_m = Column(Integer, nullable=True, default=150)
 
+    # The school's id on portal.shulepoa.co.ke, when its staff sign in with portal accounts.
+    portal_school_id = Column(Integer, nullable=True, unique=True, index=True)
+
     is_deleted = Column(Boolean, default=False, nullable=False, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=True)
