@@ -101,10 +101,8 @@ async def user_for_portal_account(db: AsyncSession, portal: dict) -> User:
     person, portal_school = portal["user"], portal["school"]
     email = str(person["email"]).strip().lower()
 
-    try:
-        portal_id = int(portal_school.get("id"))
-    except (TypeError, ValueError):
-        portal_id = None
+    # The portal's school id (a UUID); kept as text.
+    portal_id = str(portal_school.get("id") or "").strip()[:64] or None
 
     linked = None
     if portal_id is not None:
