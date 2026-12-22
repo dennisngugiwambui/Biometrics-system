@@ -28,6 +28,15 @@ const PIDFILE = path.join(ROOT, 'tmp', 'children.pid');
 fs.mkdirSync(LOGS, { recursive: true });
 fs.mkdirSync(path.dirname(PIDFILE), { recursive: true });
 
+// Keep logs from growing for ever: anything over 10 MB becomes <name>.log.1
+// (one older copy kept). Runs at every start, which on this host is every few hours.
+for (const f of fs.readdirSync(LOGS)) {
+  const full = path.join(LOGS, f);
+  try {
+    if (f.endsWith('.log') && fs.statSync(full).size > 10 * 1024 * 1024) fs.renameSync(full, full + '.1');
+  } catch { /* a busy file is rotated next time */ }
+}
+
 function log(msg) {
   fs.appendFileSync(path.join(LOGS, 'server.log'), `${new Date().toISOString()} ${msg}\n`);
 }

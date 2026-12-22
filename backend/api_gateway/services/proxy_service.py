@@ -96,6 +96,14 @@ class ProxyService:
         headers.pop("host", None)
         headers.pop("connection", None)
         headers.pop("content-length", None)  # Let httpx set this
+        # The services behind the gateway speak plain http on 127.0.0.1. Passing the
+        # browser's https proto/host on makes them answer a redirect (e.g. /devices ->
+        # /devices/) with an https://127.0.0.1 address, which the gateway then
+        # follows and fails on ("[SSL] record layer failure" -> 503).
+        headers.pop("x-forwarded-proto", None)
+        headers.pop("x-forwarded-host", None)
+        headers.pop("x-forwarded-port", None)
+        headers.pop("forwarded", None)
 
         try:
             started_at = time.perf_counter()
